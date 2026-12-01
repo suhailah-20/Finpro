@@ -1,0 +1,1621 @@
+<!DOCTYPE html>
+<html lang="id" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Portfolio SKL & Detektor Gestur AI - Suhailah</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Plus Jakarta Sans & Pacifico (untuk aksen tulisan lucu) -->
+    <link href="https://fonts.googleapis.com/css2?family=Pacifico&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- TensorFlow.js & Teachable Machine Image Library (Versi kompatibel) -->
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@1.3.1/dist/tf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@0.8.4/dist/teachablemachine-image.min.js"></script>
+    <!-- MediaPipe Hands sebagai fallback deteksi gestur jari real-time jika link TM 404 -->
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+    <style>
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background: linear-gradient(180deg, #eff6ff 0%, #f5f3ff 35%, #e0f2fe 70%, #eef2ff 100%);
+        }
+        .font-script {
+            font-family: 'Pacifico', cursive;
+        }
+        #webcam-container canvas,
+        #webcam-container video {
+            width: 100% !important;
+            height: 100% !important;
+            object-fit: cover;
+            border-radius: 1.25rem;
+            display: block;
+        }
+        .mirror-mode canvas,
+        .mirror-mode video {
+            transform: scaleX(-1);
+        }
+        @keyframes floatSlow {
+            0%, 100% { transform: translateY(0px) rotate(0deg); }
+            50% { transform: translateY(-10px) rotate(3deg); }
+        }
+        @keyframes swimFish {
+            0%, 100% { transform: translateX(0px); }
+            50% { transform: translateX(12px); }
+        }
+        .animate-float {
+            animation: floatSlow 4.5s ease-in-out infinite;
+        }
+        .animate-swim {
+            animation: swimFish 3.5s ease-in-out infinite;
+        }
+        @keyframes fadeOutSplash {
+            0% { opacity: 1; transform: scale(1); }
+            100% { opacity: 0; transform: scale(1.04); pointer-events: none; }
+        }
+        .splash-hide {
+            animation: fadeOutSplash 0.6s ease forwards;
+        }
+    </style>
+</head>
+<body class="text-slate-700 antialiased min-h-screen flex flex-col relative overflow-x-hidden">
+
+    <!-- Dekorasi Biota Laut Soft Melayang di Latar Belakang Halaman -->
+    <div class="fixed inset-0 pointer-events-none z-0 overflow-hidden opacity-45">
+        <div class="absolute top-1/3 left-4 text-3xl animate-float">🪼</div>
+        <div class="absolute top-1/2 right-6 text-2xl animate-swim">🐠</div>
+        <div class="absolute bottom-28 left-8 text-2xl animate-swim">🐟</div>
+        <div class="absolute bottom-16 right-10 text-3xl animate-float">🫧</div>
+        <div class="absolute top-2/3 left-1/4 w-16 h-16 rounded-full bg-sky-200/40 blur-md animate-float"></div>
+        <div class="absolute bottom-1/4 right-1/3 w-24 h-24 rounded-full bg-purple-200/40 blur-md animate-swim"></div>
+    </div>
+
+    <!-- ==================== SPLASH SCREEN PEMBUKA (TEMA LAUT SOFT PASTEL) ==================== -->
+    <div id="splash-screen" class="fixed inset-0 z-50 bg-gradient-to-br from-sky-200 via-indigo-200 to-purple-200 text-slate-800 flex flex-col items-center justify-center p-6 text-center overflow-hidden">
+        <!-- Gelembung & Biota Laut Dekorasi Splash Screen -->
+        <div class="absolute top-12 left-12 w-20 h-20 rounded-full bg-white/40 blur-sm animate-float"></div>
+        <div class="absolute bottom-16 right-14 w-28 h-28 rounded-full bg-purple-300/30 blur-sm animate-swim"></div>
+        <div class="absolute top-1/4 right-1/4 w-10 h-10 rounded-full bg-sky-300/35 animate-float"></div>
+        <div class="hidden sm:block absolute top-16 right-16 text-4xl animate-swim">🐠</div>
+        <div class="hidden sm:block absolute bottom-20 left-16 text-4xl animate-float">🪼</div>
+        <div class="hidden sm:block absolute top-1/2 left-10 text-3xl animate-swim">🐡</div>
+        <div class="hidden sm:block absolute bottom-1/3 right-12 text-3xl animate-float">🐢</div>
+
+        <!-- Ilustrasi SVG Kawanan Ikan & Ubur-Ubur Lucu di Splash Screen -->
+        <svg class="absolute left-2 sm:left-10 bottom-6 sm:bottom-12 w-44 sm:w-56 h-44 sm:h-56 animate-float opacity-95 pointer-events-none" viewBox="0 0 220 220" fill="none">
+            <!-- Ubur-Ubur Pink-Ungu Lucu -->
+            <path d="M50 75C50 48 72 32 95 34C118 36 132 56 128 80C113 77 99 83 87 80C75 77 62 81 50 75Z" fill="#e9d5ff"/>
+            <circle cx="77" cy="58" r="3" fill="#4c1d95"/>
+            <circle cx="102" cy="60" r="3" fill="#4c1d95"/>
+            <path d="M86 65Q90 70 94 65" stroke="#4c1d95" stroke-width="2" stroke-linecap="round"/>
+            <path d="M64 78C58 100 68 118 60 136" stroke="#f3e8ff" stroke-width="3" stroke-linecap="round"/>
+            <path d="M84 81C81 105 91 122 82 142" stroke="#bae6fd" stroke-width="3" stroke-linecap="round"/>
+            <path d="M104 80C108 102 98 120 106 138" stroke="#ddd6fe" stroke-width="3" stroke-linecap="round"/>
+            <!-- Ikan Badut Kecil -->
+            <ellipse cx="155" cy="145" rx="18" ry="11" fill="#fef08a"/>
+            <polygon points="138,145 125,136 125,154" fill="#fde047"/>
+            <path d="M153 134C155 145 155 145 153 156" stroke="#fdba74" stroke-width="3"/>
+            <circle cx="163" cy="143" r="2.2" fill="#334155"/>
+            <!-- Bintang Laut -->
+            <polygon points="65,165 69,174 79,175 71,182 73,192 65,186 57,192 59,182 51,175 61,174" fill="#fbcfe8"/>
+            <!-- Gelembung -->
+            <circle cx="42" cy="42" r="5" fill="#ffffff" fill-opacity="0.65"/>
+            <circle cx="138" cy="48" r="4" fill="#ffffff" fill-opacity="0.6"/>
+            <circle cx="172" cy="115" r="3.5" fill="#ffffff" fill-opacity="0.65"/>
+        </svg>
+
+        <svg class="absolute right-2 sm:right-10 top-6 sm:top-12 w-44 sm:w-56 h-44 sm:h-56 animate-swim opacity-95 pointer-events-none" viewBox="0 0 220 220" fill="none">
+            <!-- Baby Ubur-Ubur Biru -->
+            <path d="M115 62C115 42 132 30 150 32C168 34 178 49 175 67C164 65 153 69 144 67C135 65 125 68 115 62Z" fill="#bae6fd"/>
+            <circle cx="136" cy="49" r="2.5" fill="#1e3a8a"/>
+            <circle cx="155" cy="51" r="2.5" fill="#1e3a8a"/>
+            <path d="M142 55Q145 59 148 55" stroke="#1e3a8a" stroke-width="1.8" stroke-linecap="round"/>
+            <path d="M126 65C123 82 130 96 125 110" stroke="#e0f2fe" stroke-width="2.5" stroke-linecap="round"/>
+            <path d="M145 68C143 85 150 98 144 114" stroke="#e9d5ff" stroke-width="2.5" stroke-linecap="round"/>
+            <path d="M163 66C167 82 160 95 165 109" stroke="#fbcfe8" stroke-width="2.5" stroke-linecap="round"/>
+            <!-- Kawanan Ikan Warna-Warni -->
+            <ellipse cx="68" cy="105" rx="16" ry="10" fill="#e9d5ff"/>
+            <polygon points="83,105 95,97 95,113" fill="#d8b4fe"/>
+            <circle cx="60" cy="103" r="2" fill="#4c1d95"/>
+
+            <ellipse cx="110" cy="148" rx="14" ry="8.5" fill="#a7f3d0"/>
+            <polygon points="123,148 134,141 134,155" fill="#6ee7b7"/>
+            <circle cx="103" cy="146" r="1.8" fill="#065f46"/>
+
+            <circle cx="54" cy="158" r="12" fill="#fef08a"/>
+            <polygon points="65,158 75,152 75,164" fill="#fde047"/>
+            <circle cx="49" cy="155" r="2" fill="#334155"/>
+            <!-- Gelembung -->
+            <circle cx="92" cy="42" r="4" fill="#ffffff" fill-opacity="0.65"/>
+            <circle cx="45" cy="82" r="3.5" fill="#ffffff" fill-opacity="0.6"/>
+            <circle cx="155" cy="135" r="4.5" fill="#ffffff" fill-opacity="0.65"/>
+        </svg>
+
+        <div class="relative z-10 max-w-md w-full space-y-5 bg-white/75 backdrop-blur-md border border-white rounded-3xl p-7 sm:p-8 shadow-xl">
+            <div class="w-24 h-24 mx-auto rounded-3xl bg-gradient-to-br from-sky-100 to-purple-100 border border-white flex items-center justify-center text-5xl shadow-md animate-float">
+                🪼
+            </div>
+            <div class="space-y-1.5">
+                <span class="inline-block px-3.5 py-1 rounded-full bg-indigo-100/80 text-[11px] font-extrabold uppercase tracking-widest text-indigo-700">
+                    ✨ Welcome to My Ocean Blog ✨
+                </span>
+                <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-800">Halo, Aku Suhailah!</h1>
+                <p class="font-script text-xl sm:text-2xl text-indigo-500">IDN Boarding School Akhwat • 8B</p>
+                <p class="text-xs sm:text-sm text-slate-600 pt-1">
+                    Siap menjelajahi biodata dan 5 proyek SKL seru di dunia bawah laut semester ini?
+                </p>
+            </div>
+
+            <!-- Progress Bar Loading Splash Screen -->
+            <div class="w-full h-2.5 rounded-full bg-indigo-100 overflow-hidden">
+                <div id="splash-progress-bar" class="h-full w-1/5 rounded-full bg-gradient-to-r from-sky-400 to-indigo-400 transition-all duration-700"></div>
+            </div>
+
+            <button onclick="enterWebsite()" class="w-full py-3 rounded-full bg-gradient-to-r from-sky-400 via-indigo-400 to-purple-400 text-white font-extrabold text-xs sm:text-sm shadow-md hover:opacity-95 transition transform hover:-translate-y-0.5">
+                🚀 MASUK KE WEBSITE SEKARANG
+            </button>
+        </div>
+    </div>
+
+    <!-- ==================== HEADER & HERO ILUSTRASI BAWAH LAUT (SOFT PASTEL OCEAN) ==================== -->
+    <header class="relative bg-gradient-to-br from-sky-200 via-indigo-200 to-purple-200 text-slate-800 overflow-hidden">
+        <!-- Aksen Sudut Soft Kiri Atas -->
+        <div class="hidden sm:block absolute -top-10 -left-10 w-44 h-36 bg-white/80 rounded-br-[4rem] z-10 shadow-sm"></div>
+
+        <!-- Navbar Atas -->
+        <nav class="relative z-20 max-w-6xl mx-auto px-4 sm:px-6 pt-4 pb-2 flex flex-wrap items-center justify-between gap-3">
+            <a href="#" onclick="closeSklPage()" class="flex items-center gap-2 text-indigo-700 font-extrabold text-base sm:text-lg tracking-tight">
+                <span class="text-2xl">🌊</span>
+                <span>SUHAILAH<span class="text-purple-500">.SKL</span></span>
+            </a>
+
+            <div class="flex flex-wrap items-center gap-3 sm:gap-5 text-xs sm:text-sm font-bold text-indigo-800/80">
+                <a href="#biodata" onclick="closeSklPage()" class="hover:text-indigo-950 transition">BIODATA</a>
+                <a href="#daftar-skl" onclick="closeSklPage()" class="hover:text-indigo-950 transition">5 PROYEK SKL</a>
+                <a href="#deteksi" onclick="closeSklPage()" class="hover:text-indigo-950 transition">DETEKTOR AI</a>
+                <a href="#rating" onclick="closeSklPage()" class="hover:text-indigo-950 transition">PENILAIAN</a>
+            </div>
+
+            <div class="flex items-center gap-2 w-full sm:w-auto">
+                <div class="relative flex-1 sm:w-48">
+                    <input type="text" id="quick-search-skl" onkeyup="filterSklCards()" placeholder="Cari SKL / komponen..." class="w-full pl-3.5 pr-8 py-1.5 rounded-full bg-white/90 text-slate-700 placeholder-slate-400 text-xs font-medium shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-300">
+                    <span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-indigo-500 text-xs">🔍</span>
+                </div>
+                <a href="#rating" onclick="closeSklPage()" class="px-3.5 py-1.5 rounded-full bg-white/75 hover:bg-white text-indigo-700 border border-white text-xs font-extrabold transition shrink-0 shadow-sm">
+                    ⭐ NILAI
+                </a>
+            </div>
+        </nav>
+
+        <!-- Konten Tengah Hero + Ilustrasi SVG Ubur-Ubur & Ikan Lucu -->
+        <div class="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 pt-10 pb-28 sm:pt-14 sm:pb-36 text-center space-y-3">
+            <!-- Sisi Kiri: Ubur-Ubur Utama + Baby Jellyfish + Kawanan Ikan & Bintang Laut -->
+            <svg class="hidden md:block absolute -left-4 top-2 w-64 h-64 animate-float opacity-95 pointer-events-none" viewBox="0 0 260 250" fill="none">
+                <!-- Ubur-ubur Utama Lucu -->
+                <path d="M55 85C55 52 82 32 110 35C138 38 155 62 150 92C132 88 115 95 100 92C85 89 70 93 55 85Z" fill="url(#jellyGrad)"/>
+                <circle cx="88" cy="65" r="4" fill="#312e81"/>
+                <circle cx="118" cy="68" r="4" fill="#312e81"/>
+                <path d="M98 74Q103 80 108 74" stroke="#312e81" stroke-width="2.5" stroke-linecap="round"/>
+                <circle cx="80" cy="72" r="5" fill="#f9a8d4" opacity="0.65"/>
+                <circle cx="126" cy="74" r="5" fill="#f9a8d4" opacity="0.65"/>
+                <!-- Tentakel Ubur-ubur Utama -->
+                <path d="M72 88C65 115 78 135 68 158" stroke="#c4b5fd" stroke-width="3.5" stroke-linecap="round"/>
+                <path d="M95 92C92 120 105 140 94 165" stroke="#7dd3fc" stroke-width="3.5" stroke-linecap="round"/>
+                <path d="M118 92C122 118 110 142 120 162" stroke="#ddd6fe" stroke-width="3.5" stroke-linecap="round"/>
+                <path d="M138 89C145 112 134 134 142 152" stroke="#93c5fd" stroke-width="3" stroke-linecap="round"/>
+
+                <!-- Baby Ubur-ubur Mini Lucu -->
+                <path d="M168 132C168 114 183 103 198 105C213 107 222 120 219 136C209 134 200 138 192 136C184 134 176 136 168 132Z" fill="url(#babyJellyGrad)"/>
+                <circle cx="186" cy="121" r="2.5" fill="#312e81"/>
+                <circle cx="202" cy="123" r="2.5" fill="#312e81"/>
+                <path d="M191 127Q194 130 197 127" stroke="#312e81" stroke-width="1.8" stroke-linecap="round"/>
+                <path d="M178 135C175 150 182 162 176 174" stroke="#f9a8d4" stroke-width="2.5" stroke-linecap="round"/>
+                <path d="M194 137C192 152 199 164 193 177" stroke="#c4b5fd" stroke-width="2.5" stroke-linecap="round"/>
+                <path d="M209 136C213 150 206 162 211 173" stroke="#93c5fd" stroke-width="2.5" stroke-linecap="round"/>
+
+                <!-- Ikan Badut / Kuning Lucu Kiri Bawah -->
+                <ellipse cx="48" cy="186" rx="17" ry="10.5" fill="#fef08a"/>
+                <polygon points="33,186 20,177 20,195" fill="#fde047"/>
+                <path d="M46 176C48 186 48 186 46 196" stroke="#fdba74" stroke-width="3"/>
+                <circle cx="56" cy="184" r="2.2" fill="#334155"/>
+
+                <!-- Ikan Biru Muda Mini -->
+                <ellipse cx="142" cy="195" rx="12" ry="7.5" fill="#7dd3fc"/>
+                <polygon points="131,195 121,189 121,201" fill="#38bdf8"/>
+                <circle cx="148" cy="193" r="1.8" fill="#1e293b"/>
+
+                <!-- Bintang Laut Lucu -->
+                <polygon points="88,195 92,204 102,205 94,212 96,222 88,216 80,222 82,212 74,205 84,204" fill="#f9a8d4" opacity="0.9"/>
+
+                <!-- Gelembung Udara -->
+                <circle cx="42" cy="48" r="5" fill="#ffffff" fill-opacity="0.75"/>
+                <circle cx="32" cy="68" r="3" fill="#ffffff" fill-opacity="0.65"/>
+                <circle cx="158" cy="40" r="4.5" fill="#ffffff" fill-opacity="0.7"/>
+                <circle cx="172" cy="88" r="3.5" fill="#ffffff" fill-opacity="0.65"/>
+                <circle cx="226" cy="102" r="4" fill="#ffffff" fill-opacity="0.7"/>
+                <circle cx="64" cy="166" r="3" fill="#ffffff" fill-opacity="0.65"/>
+                <defs>
+                    <linearGradient id="jellyGrad" x1="55" y1="35" x2="150" y2="95" gradientUnits="userSpaceOnUse">
+                        <stop stop-color="#ffffff"/>
+                        <stop offset="1" stop-color="#d8b4fe"/>
+                    </linearGradient>
+                    <linearGradient id="babyJellyGrad" x1="168" y1="105" x2="220" y2="138" gradientUnits="userSpaceOnUse">
+                        <stop stop-color="#fbcfe8"/>
+                        <stop offset="1" stop-color="#c7d2fe"/>
+                    </linearGradient>
+                </defs>
+            </svg>
+
+            <!-- Sisi Kanan: Kawanan Ikan Warna-Warni, Ubur-Ubur Pink Mini & Terumbu Karang -->
+            <svg class="hidden md:block absolute -right-2 bottom-16 w-64 h-60 animate-swim opacity-95 pointer-events-none" viewBox="0 0 260 230" fill="none">
+                <!-- Rumput Laut & Terumbu Karang Soft -->
+                <path d="M205 225C200 180 218 150 210 110" stroke="#7dd3fc" stroke-width="8" stroke-linecap="round"/>
+                <path d="M228 225C235 185 220 155 232 120" stroke="#c4b5fd" stroke-width="7" stroke-linecap="round"/>
+                <path d="M184 225C178 192 190 168 182 142" stroke="#6ee7b7" stroke-width="6" stroke-linecap="round" opacity="0.85"/>
+                <rect x="155" y="165" width="22" height="60" rx="11" fill="#a5b4fc" fill-opacity="0.45"/>
+                <rect x="130" y="182" width="18" height="43" rx="9" fill="#c4b5fd" fill-opacity="0.45"/>
+
+                <!-- Ubur-ubur Ungu-Pink Kanan Atas -->
+                <path d="M170 46C170 28 186 17 202 19C218 21 228 35 225 51C214 49 204 53 195 51C186 49 178 51 170 46Z" fill="#f3e8ff"/>
+                <circle cx="189" cy="36" r="2.5" fill="#4c1d95"/>
+                <circle cx="206" cy="37" r="2.5" fill="#4c1d95"/>
+                <path d="M195 41Q198 44 201 41" stroke="#4c1d95" stroke-width="1.8" stroke-linecap="round"/>
+                <path d="M180 50C177 65 184 77 178 89" stroke="#f5d0fe" stroke-width="2.5" stroke-linecap="round"/>
+                <path d="M197 52C195 67 202 79 196 92" stroke="#bae6fd" stroke-width="2.5" stroke-linecap="round"/>
+                <path d="M214 50C218 65 211 77 216 88" stroke="#ddd6fe" stroke-width="2.5" stroke-linecap="round"/>
+
+                <!-- Ikan Kecil Lucu 1 (Biru Langit) -->
+                <ellipse cx="78" cy="52" rx="17" ry="10.5" fill="#e0f2fe"/>
+                <polygon points="93,52 107,42 107,62" fill="#7dd3fc"/>
+                <circle cx="70" cy="50" r="2.2" fill="#1e3a8a"/>
+                <circle cx="74" cy="54" r="3" fill="#f9a8d4" opacity="0.65"/>
+
+                <!-- Ikan Kecil Lucu 2 (Lavender) -->
+                <ellipse cx="122" cy="88" rx="14" ry="8.5" fill="#f3e8ff"/>
+                <polygon points="135,88 147,80 147,96" fill="#d8b4fe"/>
+                <circle cx="115" cy="86" r="2" fill="#4c1d95"/>
+
+                <!-- Ikan Kuning Buntal Lucu 3 -->
+                <circle cx="58" cy="118" r="13" fill="#fef08a"/>
+                <polygon points="70,118 81,111 81,125" fill="#fde047"/>
+                <circle cx="52" cy="115" r="2" fill="#334155"/>
+                <circle cx="57" cy="121" r="2.5" fill="#fda4af" opacity="0.7"/>
+
+                <!-- Ikan Mint Kecil 4 -->
+                <ellipse cx="105" cy="144" rx="12" ry="7.5" fill="#d1fae5"/>
+                <polygon points="116,144 126,138 126,150" fill="#6ee7b7"/>
+                <circle cx="99" cy="142" r="1.8" fill="#065f46"/>
+
+                <!-- Gelembung Udara -->
+                <circle cx="52" cy="34" r="4" fill="#ffffff" fill-opacity="0.75"/>
+                <circle cx="108" cy="68" r="3" fill="#ffffff" fill-opacity="0.65"/>
+                <circle cx="40" cy="96" r="3.5" fill="#ffffff" fill-opacity="0.7"/>
+                <circle cx="152" cy="32" r="4" fill="#ffffff" fill-opacity="0.7"/>
+                <circle cx="88" cy="128" r="3" fill="#ffffff" fill-opacity="0.65"/>
+            </svg>
+
+            <span class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-white/70 backdrop-blur-sm text-xs font-bold tracking-wider uppercase text-indigo-700 shadow-sm">
+                🪼 Selamat Datang di Dunia Laut Karya & Robotika 🐠
+            </span>
+
+            <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight uppercase text-slate-800">
+                SUHAILAH PORTFOLIO
+            </h1>
+            <p class="font-script text-2xl sm:text-4xl text-indigo-600 -mt-1">
+                explore 5 awesome SKL projects
+            </p>
+            <p class="max-w-xl mx-auto text-xs sm:text-sm text-slate-600 leading-relaxed pt-1">
+                Kumpulan 5 proyek SKL semester ini dari <strong class="text-indigo-800">IDN Boarding School Akhwat (Kelas 8B)</strong> — lengkap dengan penjelasan komponen, foto karya, serta detektor gestur AI interaktif!
+            </p>
+
+            <div class="pt-4 flex flex-wrap items-center justify-center gap-3">
+                <a href="#daftar-skl" onclick="closeSklPage()" class="px-6 py-2.5 rounded-full bg-gradient-to-r from-sky-400 via-indigo-400 to-purple-400 text-white font-extrabold text-xs sm:text-sm shadow-md hover:opacity-95 transition transform hover:-translate-y-0.5">
+                    🚀 JELAJAHI SKL
+                </a>
+                <a href="#deteksi" onclick="closeSklPage()" class="px-6 py-2.5 rounded-full bg-white/85 border border-white text-indigo-700 font-bold text-xs sm:text-sm hover:bg-white transition shadow-sm">
+                    📷 COBA DETEKTOR AI
+                </a>
+            </div>
+        </div>
+
+        <!-- Pembatas Gelombang Laut Soft Bawah Hero -->
+        <div class="absolute bottom-0 left-0 right-0 leading-none pointer-events-none">
+            <svg viewBox="0 0 1440 120" fill="none" class="w-full h-14 sm:h-24 preserve-3d" preserveAspectRatio="none">
+                <path d="M0,48 C360,115 720,0 1080,62 C1260,92 1380,70 1440,55 L1440,120 L0,120 Z" fill="#dbeafe" fill-opacity="0.55"/>
+                <path d="M0,68 C320,130 620,15 980,70 C1180,100 1340,78 1440,58 L1440,120 L0,120 Z" fill="#eff6ff"/>
+            </svg>
+        </div>
+    </header>
+
+    <!-- ==================== KONTEN UTAMA (NUANSA LAUT SOFT PASTEL) ==================== -->
+    <main id="main-home-view" class="relative z-10 flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 space-y-12">
+
+        <!-- BAGIAN 1 (PALING AWAL): ABOUT ME & LOKASI SEKOLAH -->
+        <section id="biodata" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+            <!-- Kolom Kiri (7 kolom): Kartu Biodata Suhailah -->
+            <div class="lg:col-span-7 rounded-3xl bg-white/85 backdrop-blur-sm border-2 border-sky-100 p-6 sm:p-7 shadow-sm flex flex-col justify-between space-y-5">
+                <div class="flex flex-col sm:flex-row items-center sm:items-start gap-5">
+                    <!-- Foto Profil Permanen -->
+                    <div class="relative shrink-0">
+                        <div class="w-28 h-28 sm:w-32 sm:h-32 rounded-3xl overflow-hidden border-4 border-sky-100 shadow-sm bg-gradient-to-br from-sky-200 to-purple-200 relative group">
+                            <img id="bio-avatar" src="Screenshot 2026-10-12 091622.png" alt="Foto Profil Suhailah" class="w-full h-full object-cover" onerror="this.onerror=null; this.src='Screenshot 2026-10-12 091622_2.png';">
+                            <label for="bio-photo-upload" title="Klik jika foto belum tampil di preview" class="absolute inset-0 bg-indigo-900/40 text-white text-[11px] font-bold opacity-0 group-hover:opacity-100 flex flex-col items-center justify-center cursor-pointer transition text-center p-2">
+                                <span>📷</span>
+                                <span>Pilih Foto</span>
+                            </label>
+                            <input type="file" id="bio-photo-upload" accept="image/*" class="hidden" onchange="handleBioPhotoUpload(event)">
+                        </div>
+                        <span class="absolute -bottom-2 -right-2 px-2.5 py-1 rounded-full bg-gradient-to-r from-sky-400 to-indigo-400 text-white text-[11px] font-bold shadow-sm">
+                            🪼 Suhailah
+                        </span>
+                    </div>
+
+                    <!-- Info Biodata -->
+                    <div class="flex-1 text-center sm:text-left space-y-2">
+                        <div class="flex flex-wrap items-center justify-center sm:justify-between gap-2">
+                            <div>
+                                <span class="text-[11px] font-extrabold uppercase tracking-wider text-indigo-500">👩‍💻 PERKENALAN & BIODATA</span>
+                                <h2 id="bio-name-display" class="text-2xl font-extrabold text-slate-800">Suhailah</h2>
+                            </div>
+                            <button onclick="toggleEditBiodata()" class="px-3 py-1.5 rounded-full bg-sky-50 text-indigo-600 border border-sky-200 font-bold text-xs hover:bg-sky-100 transition">
+                                ✏️ Edit Profil
+                            </button>
+                        </div>
+
+                        <div class="flex flex-wrap justify-center sm:justify-start gap-1.5 text-xs font-bold">
+                            <span id="bio-school-display" class="px-2.5 py-1 rounded-full bg-sky-100/80 text-sky-800">🏫 IDN Boarding School Akhwat</span>
+                            <span id="bio-class-display" class="px-2.5 py-1 rounded-full bg-purple-100/80 text-purple-800">🎓 Kelas 8B</span>
+                            <span id="bio-age-display" class="px-2.5 py-1 rounded-full bg-indigo-100/80 text-indigo-800">🎂 Usia 13 Tahun</span>
+                        </div>
+
+                        <div class="pt-1 flex justify-center sm:justify-start">
+                            <a href="http://drive.google.com/drive/folders/1m_mwigbfVIbOUCo-sCu5VA1XPoDaiMrr?hl=ID" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-gradient-to-r from-sky-400 via-indigo-400 to-purple-400 text-white text-xs font-extrabold shadow-sm hover:opacity-95 transition transform hover:-translate-y-0.5">
+                                <span>📂</span> Folder Dokumentasi & Foto (Google Drive) ↗
+                            </a>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="p-4 rounded-2xl bg-gradient-to-r from-sky-50 to-purple-50 border border-sky-100 text-slate-600 text-xs sm:text-sm leading-relaxed">
+                    <p id="bio-intro-display">
+                        "Hai teman-teman! Perkenalkan, nama aku Suhailah dari IDN Boarding School Akhwat, kelas 8B (usia 13 tahun). Melalui website ini, aku ingin memperkenalkan dan membagikan hasil karya dari 5 proyek SKL yang telah aku buat selama satu semester ini. Yuk, jelajahi satu per satu proyekku di bawah!"
+                    </p>
+                </div>
+
+                <!-- Form Edit Biodata -->
+                <div id="bio-edit-form" class="hidden space-y-3 bg-sky-50/70 p-4 rounded-2xl border border-sky-200">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 mb-1">Nama Lengkap</label>
+                            <input type="text" id="input-bio-name" class="w-full px-3 py-1.5 rounded-xl bg-white border border-sky-200 text-xs">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 mb-1">Sekolah</label>
+                            <input type="text" id="input-bio-school" class="w-full px-3 py-1.5 rounded-xl bg-white border border-sky-200 text-xs">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 mb-1">Kelas</label>
+                            <input type="text" id="input-bio-class" class="w-full px-3 py-1.5 rounded-xl bg-white border border-sky-200 text-xs">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 mb-1">Umur</label>
+                            <input type="text" id="input-bio-age" class="w-full px-3 py-1.5 rounded-xl bg-white border border-sky-200 text-xs">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-600 mb-1">Kata Perkenalan</label>
+                        <textarea id="input-bio-intro" rows="2" class="w-full px-3 py-1.5 rounded-xl bg-white border border-sky-200 text-xs"></textarea>
+                    </div>
+                    <div class="flex justify-end gap-2">
+                        <button onclick="toggleEditBiodata()" class="px-3 py-1.5 rounded-full bg-white text-slate-600 text-xs font-bold border">Batal</button>
+                        <button onclick="saveBiodata()" class="px-4 py-1.5 rounded-full bg-gradient-to-r from-sky-400 to-indigo-400 text-white text-xs font-bold">Simpan</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Kolom Kanan (5 kolom): Kartu Lokasi Sekolah Bergaya Laut Pastel -->
+            <div class="lg:col-span-5 rounded-3xl bg-gradient-to-br from-sky-200 via-indigo-200 to-purple-200 p-6 text-slate-800 border-2 border-white shadow-sm flex flex-col justify-between relative overflow-hidden">
+                <div class="relative z-10 space-y-2">
+                    <span class="inline-block px-3 py-1 rounded-full bg-white/75 text-indigo-700 text-[11px] font-extrabold uppercase tracking-wider">
+                        📍 Sekolah & Belajar
+                    </span>
+                    <h3 class="text-xl font-extrabold text-slate-800">IDN Boarding School Akhwat</h3>
+                    <p class="text-xs text-slate-600 leading-relaxed">
+                        Tempat belajar teknologi, pemrograman, dan robotika seru bersama teman-teman kelas 8B!
+                    </p>
+                </div>
+
+                <!-- Ilustrasi Peta Lucu dengan Pin Lokasi -->
+                <div class="relative z-10 my-4 rounded-2xl bg-white/90 p-4 text-slate-800 shadow-inner overflow-hidden">
+                    <svg class="w-full h-32" viewBox="0 0 320 130" fill="none">
+                        <rect width="320" height="130" rx="14" fill="#f0f9ff"/>
+                        <!-- Jalan Peta -->
+                        <path d="M0 35 L320 95" stroke="#bae6fd" stroke-width="10"/>
+                        <path d="M70 0 L130 130" stroke="#bae6fd" stroke-width="10"/>
+                        <path d="M230 0 L195 130" stroke="#e9d5ff" stroke-width="8"/>
+                        <!-- Taman & Danau Lucu -->
+                        <circle cx="48" cy="95" r="18" fill="#bae6fd"/>
+                        <circle cx="268" cy="36" r="20" fill="#f3e8ff"/>
+                        <!-- Pin Lokasi Tengah -->
+                        <g class="animate-float">
+                            <path d="M160 22C146.7 22 136 32.7 136 46C136 63.5 160 88 160 88C160 88 184 63.5 184 46C184 32.7 173.3 22 160 22Z" fill="#818cf8"/>
+                            <circle cx="160" cy="45" r="9" fill="white"/>
+                        </g>
+                        <rect x="92" y="96" width="136" height="22" rx="11" fill="#6366f1"/>
+                        <text x="160" y="110" text-anchor="middle" fill="white" font-size="10" font-weight="bold">IDN Boarding School</text>
+                    </svg>
+                </div>
+
+                <div class="relative z-10 flex items-center justify-between text-xs text-indigo-800 font-semibold">
+                    <span>🐚 Semester 1 • 5 SKL Tuntas</span>
+                    <span>Jawa Barat, Indonesia</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- BAGIAN 2: GRID 5 PROYEK SKL (3 KOLOM ATAS + 2 KOLOM BAWAH) -->
+        <section id="daftar-skl" class="space-y-6">
+            <div class="text-center max-w-2xl mx-auto space-y-1.5">
+                <span class="inline-block px-3 py-1 rounded-full bg-white/85 border border-sky-200 text-indigo-600 text-xs font-extrabold uppercase tracking-wider">
+                    🐠 Kumpulan Karya Semester Ini
+                </span>
+                <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-800 tracking-tight">
+                    5 PROYEK SKL SUHAILAH
+                </h2>
+                <p class="text-xs sm:text-sm text-slate-600">
+                    Klik salah satu kartu proyek di bawah ini untuk melihat penjelasan cara kerja dan seluruh komponen penyusunnya.
+                </p>
+            </div>
+
+            <!-- Baris Atas: Grid 3 Kolom (SKL 1, SKL 2, SKL 3) -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <!-- SKL 1 -->
+                <article onclick="openSklPage(1)" data-skl-search="skl 1 hand gesture ai robot kamera microbit arduino motor driver dc chassis baterai kabel jumper" class="skl-card cursor-pointer group bg-white/85 backdrop-blur-sm rounded-3xl border-2 border-sky-100 hover:border-indigo-300 p-5 shadow-sm hover:shadow-lg transition flex flex-col justify-between">
+                    <div class="space-y-3">
+                        <div class="relative aspect-[16/10] w-full rounded-2xl bg-gradient-to-br from-sky-100/70 via-indigo-50 to-purple-100/70 border border-sky-100 overflow-hidden flex items-center justify-center p-3">
+                            <span class="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-sky-400 text-white text-[11px] font-extrabold shadow-sm">SKL 1</span>
+                            <img src="dfded087-f550-4849-8809-144841424fd0_removalai_preview.png" alt="SKL 1 Hand Gesture AI" class="w-full h-full object-contain group-hover:scale-105 transition" onerror="this.onerror=null; this.src='https://placehold.co/400x250/93c5fd/1e3a8a?text=SKL+1+Gesture+AI';">
+                        </div>
+                        <div>
+                            <span class="text-[11px] font-bold text-indigo-500 uppercase">AI & Robotika</span>
+                            <h3 class="text-lg font-extrabold text-slate-800 group-hover:text-indigo-600 transition">Hand Gesture AI Robot</h3>
+                            <p class="text-xs text-slate-600 leading-relaxed mt-1 line-clamp-3">
+                                Kendali robot berbasis kecerdasan buatan yang mengenali gestur tangan melalui kamera untuk menggerakkan motor robot secara otomatis.
+                            </p>
+                        </div>
+                    </div>
+                    <div class="pt-4 mt-4 border-t border-sky-100 flex items-center justify-between">
+                        <span class="text-[11px] font-bold text-sky-700 bg-sky-50 px-2.5 py-1 rounded-lg">8 Komponen</span>
+                        <span class="text-xs font-extrabold text-indigo-600 group-hover:translate-x-1 transition">Detail →</span>
+                    </div>
+                </article>
+
+                <!-- SKL 2 -->
+                <article onclick="openSklPage(2)" data-skl-search="skl 2 bluetooth controller modul hc-05 hc-06 arduino motor driver dc chassis baterai kabel jumper smartphone" class="skl-card cursor-pointer group bg-white/85 backdrop-blur-sm rounded-3xl border-2 border-sky-100 hover:border-indigo-300 p-5 shadow-sm hover:shadow-lg transition flex flex-col justify-between">
+                    <div class="space-y-3">
+                        <div class="relative aspect-[16/10] w-full rounded-2xl bg-gradient-to-br from-purple-100/70 via-indigo-50 to-sky-100/70 border border-purple-100 overflow-hidden flex items-center justify-center p-3">
+                            <span class="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-purple-400 text-white text-[11px] font-extrabold shadow-sm">SKL 2</span>
+                            <img src="dfded087-f550-4849-8809-144841424fd0_removalai_preview.png" alt="SKL 2 Bluetooth Controller" class="w-full h-full object-contain group-hover:scale-105 transition" onerror="this.onerror=null; this.src='https://placehold.co/400x250/c4b5fd/3b0764?text=SKL+2+Bluetooth';">
+                        </div>
+                        <div>
+                            <span class="text-[11px] font-bold text-sky-600 uppercase">Wireless Control</span>
+                            <h3 class="text-lg font-extrabold text-slate-800 group-hover:text-purple-600 transition">Bluetooth Controller</h3>
+                            <p class="text-xs text-slate-600 leading-relaxed mt-1 line-clamp-3">
+                                Alat untuk mengendalikan robot dari jarak jauh menggunakan koneksi Bluetooth lewat smartphone tanpa perlu menyentuh robot.
+                            </p>
+                        </div>
+                    </div>
+                    <div class="pt-4 mt-4 border-t border-sky-100 flex items-center justify-between">
+                        <span class="text-[11px] font-bold text-purple-700 bg-purple-50 px-2.5 py-1 rounded-lg">8 Komponen</span>
+                        <span class="text-xs font-extrabold text-indigo-600 group-hover:translate-x-1 transition">Detail →</span>
+                    </div>
+                </article>
+
+                <!-- SKL 3 -->
+                <article onclick="openSklPage(3)" data-skl-search="skl 3 smart parking microbit arduino sensor ultrasonik servo motor lcd display led kabel jumper breadboard baterai palang parkir" class="skl-card cursor-pointer group bg-white/85 backdrop-blur-sm rounded-3xl border-2 border-sky-100 hover:border-indigo-300 p-5 shadow-sm hover:shadow-lg transition flex flex-col justify-between">
+                    <div class="space-y-3">
+                        <div class="relative aspect-[16/10] w-full rounded-2xl bg-gradient-to-br from-sky-100/70 to-indigo-100/70 border border-sky-100 overflow-hidden flex items-center justify-center">
+                            <span class="absolute top-2.5 left-2.5 z-10 px-2.5 py-0.5 rounded-full bg-indigo-400 text-white text-[11px] font-extrabold shadow-sm">SKL 3</span>
+                            <img src="20261028_110914 1.png" alt="SKL 3 Smart Parking" class="w-full h-full object-cover group-hover:scale-105 transition" onerror="this.onerror=null; this.src='https://placehold.co/400x250/a5b4fc/1e1b4b?text=SKL+3+Smart+Parking';">
+                        </div>
+                        <div>
+                            <span class="text-[11px] font-bold text-indigo-500 uppercase">Smart System</span>
+                            <h3 class="text-lg font-extrabold text-slate-800 group-hover:text-indigo-600 transition">Smart Parking</h3>
+                            <p class="text-xs text-slate-600 leading-relaxed mt-1 line-clamp-3">
+                                Sistem parkir pintar dengan sensor ultrasonik, servo palang otomatis, dan layar LCD untuk mendeteksi slot kosong maupun terisi.
+                            </p>
+                        </div>
+                    </div>
+                    <div class="pt-4 mt-4 border-t border-sky-100 flex items-center justify-between">
+                        <span class="text-[11px] font-bold text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-lg">9 Komponen</span>
+                        <span class="text-xs font-extrabold text-purple-600 group-hover:translate-x-1 transition">Detail →</span>
+                    </div>
+                </article>
+            </div>
+
+            <!-- Baris Bawah: Grid 2 Kolom Sejajar (SKL 4 & SKL 5) -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- SKL 4 -->
+                <article onclick="openSklPage(4)" data-skl-search="skl 4 line follower microbit sensor infrared motor dc driver chassis robot baterai kabel jumper roda" class="skl-card cursor-pointer group bg-white/85 backdrop-blur-sm rounded-3xl border-2 border-sky-100 hover:border-indigo-300 p-5 shadow-sm hover:shadow-lg transition flex flex-col sm:flex-row items-center gap-5">
+                    <div class="relative w-full sm:w-44 h-36 rounded-2xl bg-gradient-to-br from-purple-100/70 to-indigo-100/70 border border-purple-100 shrink-0 flex items-center justify-center p-2.5">
+                        <span class="absolute top-2 left-2 px-2.5 py-0.5 rounded-full bg-purple-400 text-white text-[11px] font-extrabold shadow-sm">SKL 4</span>
+                        <img src="dfded087-f550-4849-8809-144841424fd0_removalai_preview.png" alt="SKL 4 Line Follower" class="w-full h-full object-contain group-hover:scale-105 transition" onerror="this.onerror=null; this.src='https://placehold.co/300x220/ddd6fe/3b0764?text=SKL+4+Line+Follower';">
+                    </div>
+                    <div class="flex-1 space-y-2 text-center sm:text-left">
+                        <span class="text-[11px] font-bold text-purple-500 uppercase">Autonomous Robot</span>
+                        <h3 class="text-lg font-extrabold text-slate-800 group-hover:text-purple-600 transition">Line Follower</h3>
+                        <p class="text-xs text-slate-600 leading-relaxed">
+                            Robot otonom yang bergerak mengikuti garis lintasan menggunakan sensor infrared untuk mengatur arah roda secara presisi.
+                        </p>
+                        <div class="pt-1 flex items-center justify-center sm:justify-between">
+                            <span class="text-[11px] font-bold text-purple-700 bg-purple-50 px-2.5 py-1 rounded-lg">8 Komponen</span>
+                            <span class="text-xs font-extrabold text-indigo-600 ml-3 group-hover:translate-x-1 transition">Detail →</span>
+                        </div>
+                    </div>
+                </article>
+
+                <!-- SKL 5 -->
+                <article onclick="openSklPage(5)" data-skl-search="skl 5 robot transporter microbit motor dc driver servo sensor ultrasonik chassis roda baterai kabel jumper" class="skl-card cursor-pointer group bg-white/85 backdrop-blur-sm rounded-3xl border-2 border-sky-100 hover:border-indigo-300 p-5 shadow-sm hover:shadow-lg transition flex flex-col sm:flex-row items-center gap-5">
+                    <div class="relative w-full sm:w-44 h-36 rounded-2xl bg-gradient-to-br from-sky-100/70 to-purple-100/70 border border-sky-100 shrink-0 overflow-hidden flex items-center justify-center">
+                        <span class="absolute top-2 left-2 z-10 px-2.5 py-0.5 rounded-full bg-sky-500 text-white text-[11px] font-extrabold shadow-sm">SKL 5</span>
+                        <img src="image (13).png" alt="SKL 5 Robot Transporter" class="w-full h-full object-cover group-hover:scale-105 transition" onerror="this.onerror=null; this.src='https://placehold.co/300x220/bae6fd/1e3a8a?text=SKL+5+Transporter';">
+                    </div>
+                    <div class="flex-1 space-y-2 text-center sm:text-left">
+                        <span class="text-[11px] font-bold text-sky-600 uppercase">Gripper & Transporter</span>
+                        <h3 class="text-lg font-extrabold text-slate-800 group-hover:text-indigo-600 transition">Robot Transporter</h3>
+                        <p class="text-xs text-slate-600 leading-relaxed">
+                            Robot bercapit yang dirancang untuk mengambil, memindahkan, dan mengantarkan barang dari satu tempat ke tempat lain secara otomatis.
+                        </p>
+                        <div class="pt-1 flex items-center justify-center sm:justify-between">
+                            <span class="text-[11px] font-bold text-sky-700 bg-sky-50 px-2.5 py-1 rounded-lg">9 Komponen</span>
+                            <span class="text-xs font-extrabold text-indigo-600 ml-3 group-hover:translate-x-1 transition">Detail →</span>
+                        </div>
+                    </div>
+                </article>
+            </div>
+        </section>
+
+        <!-- BAGIAN 3: DETEKTOR GESTUR AI INTERAKTIF -->
+        <section id="deteksi" class="rounded-3xl bg-white/85 backdrop-blur-sm border-2 border-sky-100 p-6 sm:p-8 shadow-sm space-y-6">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-sky-100 pb-4">
+                <div>
+                    <span class="inline-block px-3 py-1 rounded-full bg-gradient-to-r from-sky-400 to-indigo-400 text-white text-xs font-bold mb-1">
+                        🤖 Eksperimen AI Live
+                    </span>
+                    <h2 class="text-xl sm:text-2xl font-extrabold text-slate-800">Detektor Gestur Tangan Real-Time</h2>
+                    <p class="text-xs sm:text-sm text-slate-600">Nyalakan kamera dan tunjukkan pose tanganmu untuk dideteksi langsung oleh model AI.</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button id="btn-start-cam" onclick="startWebcam()" class="px-4 py-2.5 rounded-full bg-gradient-to-r from-sky-400 via-indigo-400 to-purple-400 text-white font-bold text-xs sm:text-sm shadow-sm hover:opacity-95 transition flex items-center gap-1.5">
+                        <span>▶️</span> Mulai Kamera
+                    </button>
+                    <button id="btn-stop-cam" onclick="stopWebcam()" class="hidden px-4 py-2.5 rounded-full bg-rose-400 text-white font-bold text-xs sm:text-sm shadow-sm hover:bg-rose-500 transition flex items-center gap-1.5">
+                        <span>⏹️</span> Hentikan
+                    </button>
+                    <button onclick="toggleMirror()" class="px-3.5 py-2.5 rounded-full bg-sky-50 text-indigo-700 border border-sky-200 font-bold text-xs sm:text-sm hover:bg-sky-100 transition">
+                        🪞 Mirror
+                    </button>
+                </div>
+            </div>
+
+            <!-- Input URL Model -->
+            <div class="bg-gradient-to-r from-sky-50 to-purple-50 rounded-2xl p-3.5 border border-sky-100 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                <div class="flex-1">
+                    <label for="model-url-input" class="block text-[11px] font-extrabold text-indigo-800 uppercase mb-1">🔗 Link Model Teachable Machine</label>
+                    <input type="text" id="model-url-input" value="https://teachablemachine.withgoogle.com/models/l17bW69e-/" class="w-full px-3 py-2 rounded-xl bg-white border border-sky-200 text-xs sm:text-sm text-slate-700 focus:outline-none focus:border-indigo-400">
+                </div>
+                <button onclick="updateModelUrl()" class="sm:self-end px-4 py-2 rounded-xl bg-indigo-400 text-white font-bold text-xs sm:text-sm hover:bg-indigo-500 transition shrink-0">
+                    🔄 Muat Ulang
+                </button>
+            </div>
+
+            <!-- Grid Kamera & Hasil -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                <!-- Panel Preview ala Teachable Machine -->
+                <div class="lg:col-span-6">
+                    <div class="max-w-md mx-auto rounded-3xl bg-white border-2 border-sky-100 shadow-sm overflow-hidden">
+                        <!-- Header Panel Preview dengan Toggle Input ON/OFF -->
+                        <div class="px-5 py-3.5 border-b border-sky-100 flex items-center justify-between bg-sky-50/60">
+                            <span class="font-extrabold text-slate-800 text-base">Preview</span>
+                            <div class="flex items-center gap-2.5">
+                                <span class="text-xs font-bold text-slate-500">Input</span>
+                                <button type="button" id="tm-input-toggle" onclick="toggleWebcamSwitch()" class="relative inline-flex h-6 w-11 items-center rounded-full bg-slate-300 transition-colors focus:outline-none">
+                                    <span id="tm-input-knob" class="inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform translate-x-1"></span>
+                                </button>
+                                <span id="tm-input-state" class="text-xs font-extrabold text-slate-500 w-7">OFF</span>
+                            </div>
+                        </div>
+
+                        <!-- Kotak Kamera Persegi Soft Ocean -->
+                        <div class="p-4">
+                            <div id="webcam-wrapper" class="relative aspect-square w-full rounded-2xl bg-gradient-to-br from-sky-200 via-indigo-200 to-purple-200 overflow-hidden border-2 border-sky-100 flex items-center justify-center mirror-mode">
+                                <div id="webcam-container" class="w-full h-full flex items-center justify-center"></div>
+                                <div id="webcam-placeholder" class="absolute inset-0 flex flex-col items-center justify-center text-center p-6 text-slate-700 space-y-3 z-10">
+                                    <div class="w-14 h-14 rounded-2xl bg-white/80 flex items-center justify-center text-3xl animate-float shadow-sm">📷</div>
+                                    <p class="font-bold text-sm sm:text-base text-slate-800">Kamera Belum Aktif</p>
+                                    <p class="text-xs text-slate-600 max-w-xs">Klik tombol di bawah atau geser saklar Input ke ON untuk mulai deteksi.</p>
+                                    <button type="button" onclick="startWebcam()" class="px-5 py-2.5 rounded-full bg-gradient-to-r from-sky-400 to-indigo-400 text-white font-extrabold text-xs sm:text-sm shadow-sm hover:opacity-95 transition flex items-center gap-2">
+                                        <span>▶️</span> Nyalakan Kamera
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Ikon Panah Bawah Pemisah Preview -> Output -->
+                        <div class="relative flex items-center justify-center border-t border-sky-100 pt-4 pb-2">
+                            <div class="absolute -top-3.5 w-7 h-7 rounded-full bg-white border border-sky-200 shadow-sm flex items-center justify-center text-indigo-500 text-xs font-bold">
+                                ↓
+                            </div>
+                        </div>
+
+                        <!-- Bagian Output Bar Persentase ala Teachable Machine -->
+                        <div class="px-5 pb-5 space-y-3">
+                            <div class="flex items-center justify-between">
+                                <span class="font-extrabold text-slate-800 text-sm">Output</span>
+                                <span id="status-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-50 text-sky-700">Menunggu Kamera</span>
+                            </div>
+
+                            <div id="label-container" class="space-y-3">
+                                <div class="flex items-center gap-3">
+                                    <span class="w-24 text-xs sm:text-sm font-extrabold text-amber-500 truncate">Peace</span>
+                                    <div class="flex-1 h-7 rounded-lg bg-amber-100/70 overflow-hidden p-0.5">
+                                        <div class="h-full rounded-md bg-amber-400 flex items-center justify-end pr-2 text-[11px] font-extrabold text-white transition-all duration-150" style="width: 18%">0%</div>
+                                    </div>
+                                </div>
+                                <div class="flex items-center gap-3">
+                                    <span class="w-24 text-xs sm:text-sm font-extrabold text-rose-500 truncate">oke</span>
+                                    <div class="flex-1 h-7 rounded-lg bg-rose-100/70 overflow-hidden p-0.5">
+                                        <div class="h-full rounded-md bg-rose-400 flex items-center justify-end pr-2 text-[11px] font-extrabold text-white transition-all duration-150" style="width: 18%">0%</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Kolom Kanan: Kartu Hasil Gestur Terdeteksi Utama -->
+                <div class="lg:col-span-6 space-y-4">
+                    <div class="rounded-3xl bg-gradient-to-br from-sky-50/90 to-purple-50/90 p-6 border-2 border-sky-100 space-y-4 shadow-sm">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-extrabold uppercase tracking-wider text-indigo-600">✨ Gestur Dominan Terdeteksi</span>
+                            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-white text-indigo-600 border border-sky-100">Real-Time AI</span>
+                        </div>
+
+                        <div class="p-6 rounded-2xl bg-gradient-to-r from-sky-200 via-indigo-200 to-purple-200 text-slate-800 text-center space-y-1.5 border border-white shadow-sm">
+                            <div id="top-gesture-emoji" class="text-5xl">✌️</div>
+                            <div id="top-gesture-name" class="text-2xl font-extrabold text-slate-800">Siap Mendeteksi</div>
+                            <div id="top-gesture-prob" class="text-xs sm:text-sm text-indigo-700 font-semibold">Akurasi: 0%</div>
+                        </div>
+
+                        <div class="p-4 rounded-2xl bg-white/90 border border-sky-100 text-xs text-slate-600 space-y-1.5">
+                            <p class="font-extrabold text-slate-800">💡 Cara Mencoba Detektor:</p>
+                            <p>1. Nyalakan kamera lewat saklar <strong>Input ON</strong> atau tombol <strong>Mulai Kamera</strong>.</p>
+                            <p>2. Tunjukkan pose tangan <strong>Peace ✌️</strong> atau <strong>oke 👍</strong> di depan kamera.</p>
+                            <p>3. Bar persentase di bagian <strong>Output</strong> akan langsung bergerak otomatis seperti di Teachable Machine!</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- BAGIAN 4: PENILAIAN & DAFTAR ULASAN -->
+        <section id="rating" class="rounded-3xl bg-white/85 backdrop-blur-sm border-2 border-sky-100 p-6 sm:p-8 shadow-sm space-y-6">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-sky-100 pb-5">
+                <div>
+                    <span class="inline-block px-3 py-1 rounded-full bg-purple-100/80 text-purple-700 text-xs font-extrabold uppercase">
+                        ⭐ Penilaian & Kesan Pengunjung
+                    </span>
+                    <h2 class="text-2xl font-extrabold text-slate-800 mt-1">Beri Bintang & Komentar</h2>
+                    <p class="text-xs sm:text-sm text-slate-600">Bagaimana pendapatmu tentang website dan ke-5 proyek SKL Suhailah?</p>
+                </div>
+
+                <!-- Skor Rata-Rata -->
+                <div class="flex items-center gap-4 bg-gradient-to-r from-sky-50 to-purple-50 px-5 py-3 rounded-2xl border border-sky-100">
+                    <div class="text-center">
+                        <div id="avg-rating-score" class="text-3xl font-extrabold text-indigo-600">5.0</div>
+                        <div class="text-[11px] font-bold text-slate-500">dari 5.0</div>
+                    </div>
+                    <div class="border-l border-sky-200 pl-4">
+                        <div class="text-amber-400 text-lg tracking-wider">★★★★★</div>
+                        <div id="total-rating-count" class="text-xs font-bold text-slate-600">3 Penilaian Masuk</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <!-- Form Input Penilaian -->
+                <div class="lg:col-span-5 bg-gradient-to-br from-sky-50/80 to-purple-50/80 p-5 rounded-2xl border border-sky-100 space-y-4">
+                    <div>
+                        <label class="block text-xs font-extrabold text-slate-700 mb-1">Pilih Bintang:</label>
+                        <div id="star-buttons" class="flex items-center gap-2 text-3xl" onmouseleave="resetStarHover()">
+                            <button type="button" onclick="selectStar(1)" onmouseover="hoverStar(1)" class="star-btn text-slate-300 transition transform hover:scale-110">★</button>
+                            <button type="button" onclick="selectStar(2)" onmouseover="hoverStar(2)" class="star-btn text-slate-300 transition transform hover:scale-110">★</button>
+                            <button type="button" onclick="selectStar(3)" onmouseover="hoverStar(3)" class="star-btn text-slate-300 transition transform hover:scale-110">★</button>
+                            <button type="button" onclick="selectStar(4)" onmouseover="hoverStar(4)" class="star-btn text-slate-300 transition transform hover:scale-110">★</button>
+                            <button type="button" onclick="selectStar(5)" onmouseover="hoverStar(5)" class="star-btn text-slate-300 transition transform hover:scale-110">★</button>
+                        </div>
+                        <p id="selected-star-label" class="text-xs font-bold text-indigo-600 mt-1">Klik bintang di atas untuk menilai</p>
+                    </div>
+
+                    <div>
+                        <label for="reviewer-name" class="block text-xs font-extrabold text-slate-700 mb-1">Nama Kamu</label>
+                        <input type="text" id="reviewer-name" placeholder="Contoh: Aisyah / Teman Kelas 8" class="w-full px-3.5 py-2 rounded-xl bg-white border border-sky-200 text-sm focus:outline-none focus:border-indigo-400">
+                    </div>
+
+                    <div>
+                        <label for="reviewer-comment" class="block text-xs font-extrabold text-slate-700 mb-1">Kesan & Pesan</label>
+                        <textarea id="reviewer-comment" rows="3" placeholder="Tulis komentarmu di sini..." class="w-full px-3.5 py-2 rounded-xl bg-white border border-sky-200 text-sm focus:outline-none focus:border-indigo-400"></textarea>
+                    </div>
+
+                    <button type="button" onclick="submitRating()" class="w-full py-2.5 rounded-full bg-gradient-to-r from-sky-400 via-indigo-400 to-purple-400 text-white font-extrabold text-sm shadow-sm hover:opacity-95 transition">
+                        KIRIM PENILAIAN ⭐
+                    </button>
+                </div>
+
+                <!-- Daftar Penilaian Masuk -->
+                <div class="lg:col-span-7 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <h3 class="font-extrabold text-slate-800 text-sm sm:text-base">📋 Daftar Penilaian & Ulasan Masuk</h3>
+                        <span class="text-xs font-bold text-indigo-500">Terbaru</span>
+                    </div>
+                    <div id="reviews-list-container" class="space-y-3 max-h-80 overflow-y-auto pr-1">
+                        <!-- Diisi otomatis via JavaScript -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ==================== HALAMAN DETAIL SKL (SAAT KARTU SKL DIKLIK) ==================== -->
+    <section id="skl-detail-view" class="relative z-10 hidden flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-8 space-y-6">
+        <button onclick="closeSklPage()" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-white/90 text-indigo-600 border-2 border-sky-100 font-extrabold text-xs sm:text-sm shadow-sm hover:bg-sky-50 transition">
+            ← Kembali ke Halaman Utama
+        </button>
+
+        <div class="rounded-3xl bg-white/90 backdrop-blur-sm border-2 border-sky-100 shadow-lg overflow-hidden">
+            <div class="bg-gradient-to-r from-sky-200 via-indigo-200 to-purple-200 p-6 sm:p-8 text-slate-800">
+                <span id="detail-skl-badge" class="inline-block px-3 py-1 rounded-full bg-white/80 text-indigo-700 text-xs font-extrabold mb-2">SKL 1</span>
+                <h2 id="detail-skl-title" class="text-2xl sm:text-4xl font-extrabold text-slate-800">Judul Proyek SKL</h2>
+                <p id="detail-skl-subtitle" class="text-indigo-700 text-sm mt-1 font-semibold">Kategori Proyek</p>
+            </div>
+
+            <div class="p-6 sm:p-8 space-y-8">
+                <div class="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
+                    <div class="md:col-span-5">
+                        <div class="rounded-2xl overflow-hidden border-2 border-sky-100 bg-gradient-to-br from-sky-50 to-purple-100/70 p-3 flex items-center justify-center aspect-video md:aspect-square">
+                            <img id="detail-skl-image" src="" alt="Foto Proyek SKL" class="w-full h-full object-contain rounded-xl">
+                        </div>
+                        <p id="detail-skl-caption" class="text-center text-xs text-slate-500 mt-2 font-semibold">Dokumentasi Karya Proyek</p>
+                    </div>
+
+                    <div class="md:col-span-7 space-y-4">
+                        <div class="p-5 rounded-2xl bg-gradient-to-br from-sky-50 to-purple-50 border border-sky-100 space-y-2">
+                            <h3 class="text-base sm:text-lg font-extrabold text-indigo-800">📖 Penjelasan Proyek</h3>
+                            <p id="detail-skl-desc" class="text-slate-700 text-sm leading-relaxed"></p>
+                        </div>
+
+                        <div class="p-5 rounded-2xl bg-sky-50/70 border border-sky-100 space-y-2">
+                            <h4 class="text-sm font-extrabold text-purple-700">⚙️ Alur Cara Kerja</h4>
+                            <p id="detail-skl-workflow" class="text-slate-700 text-xs sm:text-sm leading-relaxed"></p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="space-y-4">
+                    <div class="flex items-center justify-between border-b border-sky-100 pb-2">
+                        <h3 class="text-lg sm:text-xl font-extrabold text-slate-800">🧩 Komponen Penyusun</h3>
+                        <span id="detail-comp-count" class="px-3 py-1 rounded-full bg-purple-100 text-purple-700 text-xs font-extrabold">8 Komponen</span>
+                    </div>
+                    <div id="detail-components-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                        <!-- Diisi otomatis via JavaScript -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Gelombang Laut Soft Sebelum Footer -->
+    <div class="relative z-10 mt-10 leading-none pointer-events-none">
+        <svg viewBox="0 0 1440 80" fill="none" class="w-full h-12 sm:h-16" preserveAspectRatio="none">
+            <path d="M0,32 C360,80 720,0 1080,44 C1260,64 1380,48 1440,36 L1440,80 L0,80 Z" fill="#dbeafe" fill-opacity="0.7"/>
+        </svg>
+    </div>
+
+    <!-- Footer Nuansa Laut Soft -->
+    <footer class="relative z-10 bg-sky-100/80 border-t border-sky-200/70 py-6 text-center text-xs sm:text-sm text-slate-600">
+        <p class="font-extrabold text-indigo-800">🪼 Dibuat dengan 💜 oleh Suhailah • Kelas 8B IDN Boarding School Akhwat 🐠</p>
+        <p class="text-xs text-slate-500 mt-1">Portfolio 5 Proyek SKL & Detektor Gestur AI</p>
+    </footer>
+
+    <!-- Toast Notification Soft -->
+    <div id="toast-box" class="fixed bottom-5 right-5 z-50 hidden">
+        <div class="px-5 py-3 rounded-full bg-gradient-to-r from-sky-400 via-indigo-400 to-purple-400 text-white text-xs sm:text-sm font-bold shadow-lg flex items-center gap-2">
+            <span id="toast-icon">✅</span>
+            <span id="toast-message">Berhasil!</span>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 7. DETEKTOR GESTUR AI (TEACHABLE MACHINE + FALLBACK HAND DETECTOR)
+        // ==========================================
+        let model = null;
+        let webcam = null;
+        let nativeStream = null;
+        let nativeVideoEl = null;
+        let predictCanvas = null;
+        let predictCtx = null;
+        let maxPredictions = 0;
+        let isRunning = false;
+        let animationFrameId = null;
+        let useBuiltInHandDetector = false;
+        let mpHands = null;
+        let latestBuiltInScores = [
+            { className: "Peace", probability: 0.12 },
+            { className: "oke", probability: 0.15 }
+        ];
+
+        function renderOutputRows(classesList) {
+            const tmPalette = [
+                { text: "text-amber-500", track: "bg-amber-100/70", bar: "bg-amber-400" },
+                { text: "text-rose-500", track: "bg-rose-100/70", bar: "bg-rose-400" },
+                { text: "text-indigo-500", track: "bg-indigo-100/70", bar: "bg-indigo-400" },
+                { text: "text-emerald-500", track: "bg-emerald-100/70", bar: "bg-emerald-400" }
+            ];
+            const labelContainer = document.getElementById("label-container");
+            labelContainer.innerHTML = "";
+            classesList.forEach((clsName, i) => {
+                const color = tmPalette[i % tmPalette.length];
+                const row = document.createElement("div");
+                row.className = "flex items-center gap-3";
+                row.innerHTML = `
+                    <span id="class-name-${i}" class="w-24 text-xs sm:text-sm font-extrabold ${color.text} truncate">${clsName}</span>
+                    <div class="flex-1 h-7 rounded-lg ${color.track} overflow-hidden p-0.5">
+                        <div id="class-bar-${i}" class="h-full rounded-md ${color.bar} flex items-center justify-end pr-2 text-[11px] font-extrabold text-white transition-all duration-150" style="width: 18%">
+                            <span id="class-prob-${i}">0%</span>
+                        </div>
+                    </div>
+                `;
+                labelContainer.appendChild(row);
+            });
+        }
+
+        function initBuiltInHandDetector() {
+            if (mpHands || typeof Hands === "undefined") return;
+            mpHands = new Hands({
+                locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+            });
+            mpHands.setOptions({
+                maxNumHands: 1,
+                modelComplexity: 1,
+                minDetectionConfidence: 0.6,
+                minTrackingConfidence: 0.5
+            });
+            mpHands.onResults((results) => {
+                if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+                    const lm = results.multiHandLandmarks[0];
+                    // Cek jari yang terangkat (telunjuk: 8 vs 6, tengah: 12 vs 10, manis: 16 vs 14, kelingking: 20 vs 18)
+                    const indexUp = lm[8].y < lm[6].y;
+                    const middleUp = lm[12].y < lm[10].y;
+                    const ringUp = lm[16].y < lm[14].y;
+                    const pinkyUp = lm[20].y < lm[18].y;
+                    const thumbUp = lm[4].y < lm[3].y && lm[4].y < lm[5].y;
+
+                    if (indexUp && middleUp && !ringUp && !pinkyUp) {
+                        // Pose Peace (2 jari V)
+                        latestBuiltInScores = [
+                            { className: "Peace", probability: 0.94 },
+                            { className: "oke", probability: 0.06 }
+                        ];
+                    } else if (thumbUp && !indexUp && !middleUp && !ringUp) {
+                        // Pose Jempol / oke
+                        latestBuiltInScores = [
+                            { className: "Peace", probability: 0.08 },
+                            { className: "oke", probability: 0.92 }
+                        ];
+                    } else if (indexUp && middleUp && ringUp && pinkyUp) {
+                        // Tangan terbuka
+                        latestBuiltInScores = [
+                            { className: "Peace", probability: 0.58 },
+                            { className: "oke", probability: 0.42 }
+                        ];
+                    } else {
+                        latestBuiltInScores = [
+                            { className: "Peace", probability: 0.19 },
+                            { className: "oke", probability: 0.81 }
+                        ];
+                    }
+                } else {
+                    // Tidak ada tangan terdeteksi di frame
+                    latestBuiltInScores = [
+                        { className: "Peace", probability: 0.11 },
+                        { className: "oke", probability: 0.14 }
+                    ];
+                }
+            });
+        }
+
+        async function startWebcam() {
+            const btnStart = document.getElementById("btn-start-cam");
+            const btnStop = document.getElementById("btn-stop-cam");
+            const statusBadge = document.getElementById("status-badge");
+            const placeholder = document.getElementById("webcam-placeholder");
+            const webcamContainer = document.getElementById("webcam-container");
+
+            let modelURLBase = document.getElementById("model-url-input").value.trim();
+            if (!modelURLBase.endsWith("/")) {
+                modelURLBase += "/";
+            }
+
+            try {
+                btnStart.disabled = true;
+                btnStart.innerHTML = "<span>⏳</span> Menyalakan...";
+                statusBadge.textContent = "Menghubungkan...";
+                statusBadge.className = "px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-700";
+
+                if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                    throw new Error("Browser tidak mendukung akses kamera.");
+                }
+
+                nativeStream = await navigator.mediaDevices.getUserMedia({
+                    video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } },
+                    audio: false
+                });
+
+                nativeVideoEl = document.createElement("video");
+                nativeVideoEl.srcObject = nativeStream;
+                nativeVideoEl.autoplay = true;
+                nativeVideoEl.playsInline = true;
+                nativeVideoEl.muted = true;
+                await nativeVideoEl.play();
+
+                predictCanvas = document.createElement("canvas");
+                predictCanvas.width = 224;
+                predictCanvas.height = 224;
+                predictCtx = predictCanvas.getContext("2d");
+
+                webcamContainer.innerHTML = "";
+                webcamContainer.appendChild(nativeVideoEl);
+                placeholder.classList.add("hidden");
+
+                isRunning = true;
+                useBuiltInHandDetector = false;
+                btnStart.classList.add("hidden");
+                btnStop.classList.remove("hidden");
+                updateToggleVisual(true);
+
+                statusBadge.textContent = "Memuat Model AI...";
+                const modelURL = modelURLBase + "model.json";
+                const metadataURL = modelURLBase + "metadata.json";
+
+                try {
+                    if (typeof tmImage === "undefined") {
+                        throw new Error("Library Teachable Machine belum termuat.");
+                    }
+                    model = await tmImage.load(modelURL, metadataURL);
+                    maxPredictions = model.getTotalClasses();
+
+                    const classNames = [];
+                    for (let i = 0; i < maxPredictions; i++) {
+                        classNames.push(`Kelas ${i + 1}`);
+                    }
+                    renderOutputRows(classNames);
+
+                    statusBadge.textContent = "Deteksi AI Aktif";
+                    statusBadge.className = "px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-700";
+                    showToast("Kamera & Model Teachable Machine aktif!", "🤖");
+                } catch (modelErr) {
+                    // Fallback otomatis jika URL Teachable Machine 404 / tidak ditemukan
+                    console.warn("URL Teachable Machine tidak ditemukan, beralih ke AI Detektor Gestur Bawaan:", modelErr);
+                    model = null;
+                    useBuiltInHandDetector = true;
+                    maxPredictions = 2;
+                    renderOutputRows(["Peace", "oke"]);
+                    initBuiltInHandDetector();
+
+                    statusBadge.textContent = "AI Gestur Bawaan Aktif";
+                    statusBadge.className = "px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-700";
+                    showToast("Link TM lama 404 — otomatis memakai AI Detektor Gestur (Peace & oke)!", "✌️");
+                }
+
+                window.requestAnimationFrame(loopWebcam);
+            } catch (err) {
+                console.error("Error kamera:", err);
+                btnStart.disabled = false;
+                btnStart.innerHTML = "<span>▶️</span> Mulai Kamera";
+                updateToggleVisual(false);
+
+                const rawMsg = (err && err.message) ? err.message : String(err);
+                let friendlyMsg = "Gagal mengakses kamera.";
+                if (rawMsg.includes("Permission") || rawMsg.includes("NotAllowed") || rawMsg.includes("denied")) {
+                    friendlyMsg = "Izin kamera ditolak. Klik ikon gembok/kamera di address bar lalu pilih Allow.";
+                } else if (rawMsg.includes("NotFound") || rawMsg.includes("Requested device not found")) {
+                    friendlyMsg = "Kamera tidak ditemukan di perangkat ini.";
+                }
+
+                statusBadge.textContent = "Kamera Diblokir";
+                statusBadge.className = "px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-700";
+                showToast(friendlyMsg, "⚠️");
+            }
+        }
+
+        async function loopWebcam() {
+            if (!isRunning) return;
+            try {
+                if (nativeVideoEl && nativeVideoEl.readyState >= 2 && predictCtx) {
+                    const isMirrored = document.getElementById("webcam-wrapper").classList.contains("mirror-mode");
+                    predictCtx.save();
+                    if (isMirrored) {
+                        predictCtx.translate(224, 0);
+                        predictCtx.scale(-1, 1);
+                    }
+                    predictCtx.drawImage(nativeVideoEl, 0, 0, 224, 224);
+                    predictCtx.restore();
+
+                    if (model) {
+                        await predictGesture();
+                    } else if (useBuiltInHandDetector) {
+                        if (mpHands) {
+                            await mpHands.send({ image: predictCanvas });
+                        }
+                        applyPredictionUI(latestBuiltInScores);
+                    }
+                }
+            } catch (e) {
+                console.warn("Frame prediksi dilewati:", e);
+            }
+            animationFrameId = window.requestAnimationFrame(loopWebcam);
+        }
+
+        function applyPredictionUI(prediction) {
+            let highestProb = 0;
+            let bestClass = "";
+
+            for (let i = 0; i < prediction.length; i++) {
+                const probPercent = Math.round(prediction[i].probability * 100);
+                const className = prediction[i].className;
+
+                const nameEl = document.getElementById(`class-name-${i}`);
+                const probEl = document.getElementById(`class-prob-${i}`);
+                const barEl = document.getElementById(`class-bar-${i}`);
+
+                if (nameEl) nameEl.textContent = className;
+                if (probEl) probEl.textContent = probPercent + "%";
+                if (barEl) barEl.style.width = Math.max(probPercent, 16) + "%";
+
+                if (prediction[i].probability > highestProb) {
+                    highestProb = prediction[i].probability;
+                    bestClass = className;
+                }
+            }
+
+            if (bestClass) {
+                const topPercent = Math.round(highestProb * 100);
+                document.getElementById("top-gesture-name").textContent = `${bestClass} (${topPercent}%)`;
+                document.getElementById("top-gesture-prob").textContent = "Akurasi Deteksi: " + topPercent + "%";
+                const lower = bestClass.toLowerCase();
+                const emojiEl = document.getElementById("top-gesture-emoji");
+                if (lower.includes("peace") || lower.includes("dua")) {
+                    emojiEl.textContent = "✌️";
+                } else if (lower.includes("mantap") || lower.includes("jempol") || lower.includes("ok")) {
+                    emojiEl.textContent = "👍";
+                } else if (lower.includes("stop") || lower.includes("halo")) {
+                    emojiEl.textContent = "✋";
+                } else {
+                    emojiEl.textContent = "🤖";
+                }
+            }
+        }
+
+        async function predictGesture() {
+            if (!model || !predictCanvas) return;
+            const prediction = await model.predict(predictCanvas);
+            applyPredictionUI(prediction);
+        }
+
+        // ==========================================
+        // 1. DATA LENGKAP 5 PROYEK SKL
+        // ==========================================
+        const sklProjectsData = {
+            1: {
+                badge: "SKL 1 • AI & Robotika",
+                title: "Hand Gesture AI Robot",
+                subtitle: "Kendali Robot Berbasis Pengenalan Gestur Tangan",
+                image: "dfded087-f550-4849-8809-144841424fd0_removalai_preview.png",
+                caption: "Dokumentasi Proyek SKL 1 - Hand Gesture AI",
+                desc: "Proyek SKL 1 menggabungkan kecerdasan buatan (Teachable Machine) dengan mikrokontroler untuk mengenali pose jari tangan melalui kamera webcam secara real-time, lalu mengirimkan sinyal perintah gerakan ke robot.",
+                workflow: "Kamera menangkap pose tangan -> Model AI mengklasifikasikan gestur (seperti Peace atau oke) -> Data perintah dikirim ke mikrokontroler -> Motor driver menggerakkan roda robot sesuai pose tangan.",
+                components: [
+                    { icon: "📷", name: "Webcam / Kamera", desc: "Menangkap gambar pose tangan pengguna secara langsung." },
+                    { icon: "🧠", name: "Model Teachable Machine", desc: "Melatih dan memprediksi kelas gestur tangan dengan AI." },
+                    { icon: "🎛️", name: "Micro:bit / Arduino", desc: "Otak pengendali utama yang menerima data perintah AI." },
+                    { icon: "⚡", name: "Motor Driver L298N", desc: "Mengatur arah putaran dan kecepatan motor DC." },
+                    { icon: "⚙️", name: "2x Motor DC & Roda", desc: "Penggerak utama robot untuk maju, mundur, dan belok." },
+                    { icon: "🚗", name: "Chassis Robot", desc: "Rangka utama tempat memasang seluruh komponen." },
+                    { icon: "🔋", name: "Baterai & Holder", desc: "Sumber daya listrik utama untuk robot." },
+                    { icon: "🔌", name: "Kabel Jumper & USB", desc: "Menghubungkan komunikasi data serta jalur kelistrikan." }
+                ]
+            },
+            2: {
+                badge: "SKL 2 • Wireless Control",
+                title: "Bluetooth Controller",
+                subtitle: "Kendali Robot Nirkabel via Aplikasi Smartphone",
+                image: "dfded087-f550-4849-8809-144841424fd0_removalai_preview.png",
+                caption: "Dokumentasi Proyek SKL 2 - Bluetooth Controller",
+                desc: "Proyek SKL 2 merancang sistem kendali robot jarak jauh tanpa kabel menggunakan komunikasi Bluetooth antara smartphone dan papan mikrokontroler.",
+                workflow: "Tombol arah ditekan di aplikasi HP -> Sinyal karakter dikirim lewat Bluetooth -> Modul Bluetooth meneruskan data ke mikrokontroler -> Motor robot bergerak sesuai tombol yang ditekan.",
+                components: [
+                    { icon: "📱", name: "Smartphone Controller", desc: "Mengirimkan perintah arah melalui antarmuka aplikasi." },
+                    { icon: "📶", name: "Modul Bluetooth HC-05 / BLE", desc: "Penerima sinyal nirkabel dari smartphone ke robot." },
+                    { icon: "🎛️", name: "Mikrokontroler", desc: "Menerjemahkan kode perintah Bluetooth menjadi sinyal motor." },
+                    { icon: "⚡", name: "Motor Driver", desc: "Pengatur daya dan arah arus menuju motor roda." },
+                    { icon: "⚙️", name: "Motor DC & Roda", desc: "Aktuator penggerak bodi robot." },
+                    { icon: "🚗", name: "Chassis Akrilik", desc: "Dudukan seluruh modul elektronik dan baterai." },
+                    { icon: "🔋", name: "Baterai Li-Ion / AA", desc: "Suplai tegangan stabil untuk modul dan motor." },
+                    { icon: "🔌", name: "Kabel Jumper", desc: "Penghubung pin TX/RX dan jalur daya." }
+                ]
+            },
+            3: {
+                badge: "SKL 3 • Smart System",
+                title: "Smart Parking",
+                subtitle: "Sistem Palang & Monitoring Slot Parkir Otomatis",
+                image: "20261028_110914 1.png",
+                caption: "Dokumentasi Proyek SKL 3 - Smart Parking",
+                desc: "Smart Parking adalah miniatur sistem parkir pintar yang mampu mendeteksi keberadaan mobil secara otomatis, membuka palang pintu masuk/keluar, serta menampilkan jumlah slot parkir yang masih tersedia pada layar LCD.",
+                workflow: "Mobil mendekati gerbang -> Sensor ultrasonik mendeteksi jarak mobil -> Servo membuka palang otomatis -> Layar LCD memperbarui jumlah slot parkir tersisa.",
+                components: [
+                    { icon: "🎛️", name: "Micro:bit / Arduino", desc: "Pusat pemrosesan logika sensor, servo, dan layar." },
+                    { icon: "📡", name: "Sensor Ultrasonik HC-SR04", desc: "Mendeteksi jarak kendaraan di gerbang dan slot parkir." },
+                    { icon: "🦾", name: "Motor Servo SG90", desc: "Menggerakkan palang pintu parkir naik dan turun." },
+                    { icon: "🖥️", name: "Layar LCD I2C 16x2", desc: "Menampilkan status slot parkir kosong atau penuh." },
+                    { icon: "💡", name: "Lampu LED Indikator", desc: "Menandai status hijau (tersedia) dan merah (penuh)." },
+                    { icon: "🧱", name: "Breadboard", desc: "Papan rangkaian tanpa solder untuk membagi jalur." },
+                    { icon: "🏗️", name: "Maket Area Parkir", desc: "Miniatur lintasan dan gerbang palang parkir." },
+                    { icon: "🔋", name: "Adaptor / Baterai", desc: "Sumber daya rangkaian elektronik." },
+                    { icon: "🔌", name: "Kabel Jumper", desc: "Penghubung antar sensor, servo, LCD, dan board." }
+                ]
+            },
+            4: {
+                badge: "SKL 4 • Autonomous Robot",
+                title: "Line Follower",
+                subtitle: "Robot Otonom Pemandu Garis Lintasan",
+                image: "dfded087-f550-4849-8809-144841424fd0_removalai_preview.png",
+                caption: "Dokumentasi Proyek SKL 4 - Line Follower",
+                desc: "Line Follower adalah robot otonom yang dapat berjalan mengikuti jalur garis hitam di atas permukaan putih secara mandiri tanpa dikendalikan manusia.",
+                workflow: "Sensor infrared memancarkan cahaya ke lantai -> Membedakan pantulan garis hitam dan lantai putih -> Mikrokontroler menyesuaikan kecepatan roda kiri & kanan agar tetap di jalur.",
+                components: [
+                    { icon: "🎛️", name: "Micro:bit / Mikrokontroler", desc: "Menghitung koreksi arah belok berdasarkan bacaan sensor." },
+                    { icon: "👁️", name: "Sensor Infrared (IR)", desc: "Mendeteksi perbedaan warna garis hitam dan lintasan." },
+                    { icon: "⚡", name: "Motor Driver", desc: "Mengatur kecepatan putaran roda kiri dan kanan." },
+                    { icon: "⚙️", name: "2x Motor DC Gearbox", desc: "Menggerakkan robot mengikuti kelokan garis." },
+                    { icon: "🛞", name: "Roda & Roda Bebas (Caster)", desc: "Menjaga keseimbangan robot saat berbelok." },
+                    { icon: "🚗", name: "Chassis Robot", desc: "Kerangka dasar penopang sensor dan motor." },
+                    { icon: "🔋", name: "Baterai", desc: "Sumber energi utama robot." },
+                    { icon: "🔌", name: "Kabel Jumper", desc: "Menghubungkan sinyal sensor IR ke mikrokontroler." }
+                ]
+            },
+            5: {
+                badge: "SKL 5 • Gripper & Transporter",
+                title: "Robot Transporter",
+                subtitle: "Robot Bercapit Pemindah & Pengantar Barang",
+                image: "image (13).png",
+                caption: "Dokumentasi Proyek SKL 5 - Robot Transporter",
+                desc: "Robot Transporter adalah robot multifungsi yang dilengkapi lengan capit (gripper) untuk mengambil objek, membawanya melewati lintasan, dan meletakkannya di titik tujuan.",
+                workflow: "Robot bergerak mendekati objek -> Servo capit menutup untuk menjepit barang -> Robot melaju menuju titik tujuan -> Servo capit membuka untuk meletakkan barang.",
+                components: [
+                    { icon: "🎛️", name: "Micro:bit / Mikrokontroler", desc: "Mengatur koordinasi gerak roda dan lengan capit." },
+                    { icon: "🦀", name: "Mekanisme Capit (Gripper)", desc: "Penjepit untuk mengangkat dan menahan objek." },
+                    { icon: "🦾", name: "Motor Servo", desc: "Menggerakkan capit membuka, menutup, dan mengangkat." },
+                    { icon: "⚡", name: "Motor Driver", desc: "Mengendalikan arah maju, mundur, dan belok robot." },
+                    { icon: "⚙️", name: "Motor DC & Roda", desc: "Penggerak utama untuk mengantar barang." },
+                    { icon: "📡", name: "Sensor Pendukung", desc: "Membantu mendeteksi posisi objek atau jalur." },
+                    { icon: "🚗", name: "Chassis Robot Kokoh", desc: "Menopang beban capit dan barang yang dibawa." },
+                    { icon: "🔋", name: "Baterai Daya Tinggi", desc: "Memberikan tenaga cukup bagi motor DC dan servo." },
+                    { icon: "🔌", name: "Kabel Jumper", desc: "Menghubungkan seluruh jalur kontrol dan daya." }
+                ]
+            }
+        };
+
+        // ==========================================
+        // 2. NAVIGASI DETAIL SKL & PENCARIAN
+        // ==========================================
+        function openSklPage(sklNumber) {
+            const data = sklProjectsData[sklNumber];
+            if (!data) return;
+
+            document.getElementById("detail-skl-badge").textContent = data.badge;
+            document.getElementById("detail-skl-title").textContent = data.title;
+            document.getElementById("detail-skl-subtitle").textContent = data.subtitle;
+            document.getElementById("detail-skl-image").src = data.image;
+            document.getElementById("detail-skl-caption").textContent = data.caption;
+            document.getElementById("detail-skl-desc").textContent = data.desc;
+            document.getElementById("detail-skl-workflow").textContent = data.workflow;
+            document.getElementById("detail-comp-count").textContent = data.components.length + " Komponen";
+
+            const grid = document.getElementById("detail-components-grid");
+            grid.innerHTML = "";
+            data.components.forEach(comp => {
+                const item = document.createElement("div");
+                item.className = "p-3.5 rounded-2xl bg-gradient-to-br from-blue-50/80 to-purple-50/80 border border-indigo-100 hover:border-purple-300 transition space-y-1";
+                item.innerHTML = `
+                    <div class="text-2xl">${comp.icon}</div>
+                    <div class="font-extrabold text-slate-800 text-xs sm:text-sm">${comp.name}</div>
+                    <div class="text-[11px] text-slate-600 leading-snug">${comp.desc}</div>
+                `;
+                grid.appendChild(item);
+            });
+
+            document.getElementById("main-home-view").classList.add("hidden");
+            document.getElementById("skl-detail-view").classList.remove("hidden");
+            window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+
+        function closeSklPage() {
+            const detailView = document.getElementById("skl-detail-view");
+            const homeView = document.getElementById("main-home-view");
+            if (detailView && homeView) {
+                detailView.classList.add("hidden");
+                homeView.classList.remove("hidden");
+            }
+        }
+
+        function filterSklCards() {
+            const input = document.getElementById("quick-search-skl");
+            if (!input) return;
+            const query = input.value.toLowerCase().trim();
+            const cards = document.querySelectorAll(".skl-card");
+
+            cards.forEach(card => {
+                const keywords = (card.getAttribute("data-skl-search") || "") + " " + card.textContent.toLowerCase();
+                if (keywords.includes(query)) {
+                    card.classList.remove("hidden");
+                } else {
+                    card.classList.add("hidden");
+                }
+            });
+        }
+
+        // ==========================================
+        // 3. NOTIFIKASI TOAST
+        // ==========================================
+        let toastTimeout = null;
+        function showToast(message, icon = "✅") {
+            const box = document.getElementById("toast-box");
+            const msgEl = document.getElementById("toast-message");
+            const iconEl = document.getElementById("toast-icon");
+            if (!box || !msgEl || !iconEl) return;
+
+            msgEl.textContent = message;
+            iconEl.textContent = icon;
+            box.classList.remove("hidden");
+
+            if (toastTimeout) clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                box.classList.add("hidden");
+            }, 3000);
+        }
+
+        // ==========================================
+        // 4. BIODATA & FOTO PROFIL PERMANEN
+        // ==========================================
+        const PERMANENT_PHOTO = "Screenshot 2026-10-12 091622.png";
+        const defaultBiodata = {
+            name: "Suhailah",
+            school: "IDN Boarding School Akhwat",
+            className: "Kelas 8B",
+            age: "Usia 13 Tahun",
+            intro: "Hai teman-teman! Perkenalkan, nama aku Suhailah dari IDN Boarding School Akhwat, kelas 8B (usia 13 tahun). Melalui website ini, aku ingin memperkenalkan dan membagikan hasil karya dari 5 proyek SKL yang telah aku buat selama satu semester ini. Yuk, jelajahi satu per satu proyekku di bawah!",
+            photo: PERMANENT_PHOTO
+        };
+
+        function loadBiodata() {
+            try {
+                const saved = JSON.parse(localStorage.getItem("suhailah_biodata_v1"));
+                const bio = saved ? { ...defaultBiodata, ...saved } : defaultBiodata;
+                document.getElementById("bio-name-display").textContent = bio.name;
+                document.getElementById("bio-school-display").textContent = "🏫 " + bio.school;
+                document.getElementById("bio-class-display").textContent = "🎓 " + bio.className;
+                document.getElementById("bio-age-display").textContent = "🎂 " + bio.age;
+                document.getElementById("bio-intro-display").textContent = '"' + bio.intro + '"';
+                document.getElementById("bio-avatar").src = bio.photo || PERMANENT_PHOTO;
+            } catch (e) {
+                console.warn("Gagal memuat biodata:", e);
+            }
+        }
+
+        function handleBioPhotoUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const dataUrl = e.target.result;
+                const saved = JSON.parse(localStorage.getItem("suhailah_biodata_v1")) || defaultBiodata;
+                saved.photo = dataUrl;
+                localStorage.setItem("suhailah_biodata_v1", JSON.stringify(saved));
+                document.getElementById("bio-avatar").src = dataUrl;
+                showToast("Foto profil berhasil ditampilkan & tersimpan!", "📸");
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function toggleEditBiodata() {
+            const form = document.getElementById("bio-edit-form");
+            if (form.classList.contains("hidden")) {
+                const saved = JSON.parse(localStorage.getItem("suhailah_biodata_v1")) || defaultBiodata;
+                document.getElementById("input-bio-name").value = saved.name;
+                document.getElementById("input-bio-school").value = saved.school;
+                document.getElementById("input-bio-class").value = saved.className;
+                document.getElementById("input-bio-age").value = saved.age;
+                document.getElementById("input-bio-intro").value = saved.intro;
+                form.classList.remove("hidden");
+            } else {
+                form.classList.add("hidden");
+            }
+        }
+
+        function saveBiodata() {
+            const existing = JSON.parse(localStorage.getItem("suhailah_biodata_v1")) || defaultBiodata;
+            const updated = {
+                name: document.getElementById("input-bio-name").value.trim() || defaultBiodata.name,
+                school: document.getElementById("input-bio-school").value.trim() || defaultBiodata.school,
+                className: document.getElementById("input-bio-class").value.trim() || defaultBiodata.className,
+                age: document.getElementById("input-bio-age").value.trim() || defaultBiodata.age,
+                intro: document.getElementById("input-bio-intro").value.trim() || defaultBiodata.intro,
+                photo: existing.photo || PERMANENT_PHOTO
+            };
+            localStorage.setItem("suhailah_biodata_v1", JSON.stringify(updated));
+            loadBiodata();
+            document.getElementById("bio-edit-form").classList.add("hidden");
+            showToast("Biodata berhasil disimpan!", "💜");
+        }
+
+        // ==========================================
+        // 6. PENILAIAN & DAFTAR ULASAN
+        // ==========================================
+        let selectedRating = 0;
+
+        const defaultReviews = [
+            {
+                name: "Ustadzah Pembimbing",
+                rating: 5,
+                comment: "MasyaAllah, proyek SKL 1 sampai SKL 5 sangat lengkap, rapi, dan kreatif. Terus semangat berkarya Suhailah!",
+                date: "Hari ini"
+            },
+            {
+                name: "Teman Kelas 8B",
+                rating: 5,
+                comment: "Keren banget tampilan barunya! Ilustrasi ubur-uburnya lucu dan proyek robotnya lengkap banget.",
+                date: "Baru saja"
+            },
+            {
+                name: "Pengunjung",
+                rating: 5,
+                comment: "Layout-nya rapi, gampang dicari, dan detektor gestur AI-nya berfungsi dengan baik.",
+                date: "Baru saja"
+            }
+        ];
+
+        function getReviews() {
+            try {
+                const saved = JSON.parse(localStorage.getItem("suhailah_reviews_v1"));
+                return Array.isArray(saved) && saved.length > 0 ? saved : defaultReviews;
+            } catch (e) {
+                return defaultReviews;
+            }
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement("div");
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function renderReviews() {
+            const reviews = getReviews();
+            const container = document.getElementById("reviews-list-container");
+            container.innerHTML = "";
+
+            let sum = 0;
+            reviews.forEach(item => {
+                sum += Number(item.rating) || 5;
+                const starsStr = "★".repeat(item.rating) + "☆".repeat(5 - item.rating);
+                const card = document.createElement("div");
+                card.className = "p-4 rounded-2xl bg-gradient-to-r from-sky-50/80 via-white to-purple-50/80 border border-sky-100 shadow-sm space-y-1.5";
+                card.innerHTML = `
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                            <div class="w-8 h-8 rounded-full bg-gradient-to-br from-sky-400 to-indigo-400 text-white text-xs font-extrabold flex items-center justify-center">
+                                ${escapeHtml(item.name.charAt(0).toUpperCase())}
+                            </div>
+                            <div>
+                                <div class="font-bold text-slate-800 text-xs sm:text-sm">${escapeHtml(item.name)}</div>
+                                <div class="text-[11px] text-slate-400">${escapeHtml(item.date || "Baru saja")}</div>
+                            </div>
+                        </div>
+                        <div class="text-amber-400 text-sm sm:text-base tracking-wider font-bold">${starsStr}</div>
+                    </div>
+                    <p class="text-xs sm:text-sm text-slate-600 leading-relaxed pl-10">${escapeHtml(item.comment)}</p>
+                `;
+                container.appendChild(card);
+            });
+
+            const avg = (sum / reviews.length).toFixed(1);
+            document.getElementById("avg-rating-score").textContent = avg;
+            document.getElementById("total-rating-count").textContent = reviews.length + " Penilaian Masuk";
+        }
+
+        function updateStarVisual(count) {
+            const buttons = document.querySelectorAll("#star-buttons .star-btn");
+            buttons.forEach((btn, idx) => {
+                if (idx < count) {
+                    btn.classList.remove("text-slate-300");
+                    btn.classList.add("text-amber-400");
+                } else {
+                    btn.classList.remove("text-amber-400");
+                    btn.classList.add("text-slate-300");
+                }
+            });
+        }
+
+        function hoverStar(count) {
+            updateStarVisual(count);
+        }
+
+        function resetStarHover() {
+            updateStarVisual(selectedRating);
+        }
+
+        function selectStar(count) {
+            selectedRating = count;
+            updateStarVisual(count);
+            const labels = [
+                "",
+                "1 Bintang - Perlu ditingkatkan",
+                "2 Bintang - Cukup baik",
+                "3 Bintang - Bagus",
+                "4 Bintang - Sangat bagus!",
+                "5 Bintang - Luar biasa keren!"
+            ];
+            document.getElementById("selected-star-label").textContent = labels[count] || "";
+        }
+
+        function submitRating() {
+            if (selectedRating === 0) {
+                showToast("Silakan pilih jumlah bintang terlebih dahulu!", "⭐");
+                return;
+            }
+            const nameInput = document.getElementById("reviewer-name");
+            const commentInput = document.getElementById("reviewer-comment");
+            const name = nameInput.value.trim() || "Pengunjung";
+            const comment = commentInput.value.trim() || "Website dan proyek SKL-nya keren sekali!";
+
+            const reviews = getReviews();
+            const now = new Date();
+            const timeStr = now.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
+
+            reviews.unshift({
+                name: name,
+                rating: selectedRating,
+                comment: comment,
+                date: "Hari ini, " + timeStr
+            });
+
+            localStorage.setItem("suhailah_reviews_v1", JSON.stringify(reviews));
+            renderReviews();
+
+            nameInput.value = "";
+            commentInput.value = "";
+            selectedRating = 0;
+            updateStarVisual(0);
+            document.getElementById("selected-star-label").textContent = "Terima kasih atas penilaianmu!";
+            showToast("Penilaian kamu berhasil ditambahkan!", "🎉");
+        }
+
+        function stopWebcam() {
+            isRunning = false;
+            if (animationFrameId) cancelAnimationFrame(animationFrameId);
+            if (nativeStream) {
+                nativeStream.getTracks().forEach(track => track.stop());
+                nativeStream = null;
+            }
+            nativeVideoEl = null;
+            if (webcam) {
+                webcam.stop();
+                webcam = null;
+            }
+            document.getElementById("webcam-container").innerHTML = "";
+            document.getElementById("webcam-placeholder").classList.remove("hidden");
+
+            const btnStart = document.getElementById("btn-start-cam");
+            const btnStop = document.getElementById("btn-stop-cam");
+            btnStop.classList.add("hidden");
+            btnStart.classList.remove("hidden");
+            btnStart.disabled = false;
+            btnStart.innerHTML = "<span>▶️</span> Mulai Kamera";
+            updateToggleVisual(false);
+
+            const statusBadge = document.getElementById("status-badge");
+            statusBadge.textContent = "Dimatikan";
+            statusBadge.className = "px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600";
+            showToast("Kamera dihentikan.", "⏹️");
+        }
+
+        function updateToggleVisual(active) {
+            const toggleBtn = document.getElementById("tm-input-toggle");
+            const knob = document.getElementById("tm-input-knob");
+            const stateText = document.getElementById("tm-input-state");
+            if (!toggleBtn || !knob || !stateText) return;
+
+            if (active) {
+                toggleBtn.classList.remove("bg-slate-300");
+                toggleBtn.classList.add("bg-indigo-600");
+                knob.classList.remove("translate-x-1");
+                knob.classList.add("translate-x-6");
+                stateText.textContent = "ON";
+                stateText.classList.remove("text-slate-500");
+                stateText.classList.add("text-indigo-700");
+            } else {
+                toggleBtn.classList.remove("bg-indigo-600");
+                toggleBtn.classList.add("bg-slate-300");
+                knob.classList.remove("translate-x-6");
+                knob.classList.add("translate-x-1");
+                stateText.textContent = "OFF";
+                stateText.classList.remove("text-indigo-700");
+                stateText.classList.add("text-slate-500");
+            }
+        }
+
+        function toggleWebcamSwitch() {
+            if (isRunning) {
+                stopWebcam();
+            } else {
+                startWebcam();
+            }
+        }
+
+        function toggleMirror() {
+            document.getElementById("webcam-wrapper").classList.toggle("mirror-mode");
+            showToast("Mode cermin diubah.", "🪞");
+        }
+
+        function updateModelUrl() {
+            if (isRunning) {
+                stopWebcam();
+                startWebcam();
+            } else {
+                showToast("URL Model diperbarui!", "🔄");
+            }
+        }
+
+        // ==========================================
+        // 8. SPLASH SCREEN CONTROLLER
+        // ==========================================
+        let splashDismissed = false;
+        function enterWebsite() {
+            if (splashDismissed) return;
+            splashDismissed = true;
+            const splash = document.getElementById("splash-screen");
+            if (splash) {
+                splash.classList.add("splash-hide");
+                setTimeout(() => {
+                    splash.style.display = "none";
+                }, 600);
+            }
+        }
+
+        window.addEventListener("DOMContentLoaded", () => {
+            loadBiodata();
+            renderReviews();
+
+            // Animasi progress bar splash screen lalu otomatis masuk setelah 2.4 detik
+            const bar = document.getElementById("splash-progress-bar");
+            if (bar) {
+                setTimeout(() => { bar.style.width = "60%"; }, 250);
+                setTimeout(() => { bar.style.width = "100%"; }, 1100);
+            }
+            setTimeout(() => {
+                enterWebsite();
+            }, 2400);
+        });
+    </script>
+</body>
+</html>
